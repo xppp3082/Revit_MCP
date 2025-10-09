@@ -17,10 +17,15 @@ namespace revit_mcp_plugin.Core
     public class SocketService
     {
         private static SocketService _instance;
-        private TcpListener _listener;
-        private Thread _listenerThread;
+        private TcpClient _client;
+        private Thread _connectionThread;
+        private Thread _receiveThread;
         private bool _isRunning;
+        private bool _shouldReconnect;
+        private string _serverHost = "localhost";
         private int _port = 8080;
+        private bool _autoReconnect = true;
+        private int _reconnectInterval = 5000;
         private UIApplication _uiApp;
         private ICommandRegistry _commandRegistry;
         private ILogger _logger;
@@ -43,6 +48,7 @@ namespace revit_mcp_plugin.Core
         }
 
         public bool IsRunning => _isRunning;
+        public bool IsConnected => _client != null && _client.Connected;
 
         public int Port
         {
@@ -50,42 +56,47 @@ namespace revit_mcp_plugin.Core
             set => _port = value;
         }
 
-        // 初始化
+        public string ServerHost
+        {
+            get => _serverHost;
+            set => _serverHost = value;
+        }
+
+        // Initialize service
         public void Initialize(UIApplication uiApp)
         {
             _uiApp = uiApp;
 
-            // 初始化事件管理器
+            // Initialize event manager
             ExternalEventManager.Instance.Initialize(uiApp, _logger);
 
-            // 记录当前 Revit 版本
+            // Log current Revit version
             var versionAdapter = new RevitMCPSDK.API.Utils.RevitVersionAdapter(_uiApp.Application);
             string currentVersion = versionAdapter.GetRevitVersion();
-            _logger.Info("当前 Revit 版本: {0}", currentVersion);
+            _logger.Info("Current Revit version: {0}", currentVersion);
 
-
-
-            // 创建命令执行器
+            // Create command executor
             _commandExecutor = new CommandExecutor(_commandRegistry, _logger);
 
-            // 加载配置并注册命令
+            // Load configuration and register commands
             ConfigurationManager configManager = new ConfigurationManager(_logger);
             configManager.LoadConfiguration();
             
+            // Read MCP Server settings from configuration
+            if (configManager.Config?.Settings != null)
+            {
+                _serverHost = configManager.Config.Settings.MCPServerHost;
+                _port = configManager.Config.Settings.Port;
+                _autoReconnect = configManager.Config.Settings.AutoReconnect;
+                _reconnectInterval = configManager.Config.Settings.ReconnectInterval;
+            }
 
-            //// 从配置中读取服务端口
-            //if (configManager.Config.Settings.Port > 0)
-            //{
-            //    _port = configManager.Config.Settings.Port;
-            //}
-            _port = 8080; // 固定端口号
-
-            // 加载命令
+            // Load commands
             CommandManager commandManager = new CommandManager(
                 _commandRegistry, _logger, configManager, _uiApp);
             commandManager.LoadCommands();
 
-            _logger.Info($"Socket service initialized on port {_port}");
+            _logger.Info($"Socket service initialized. Target MCP Server: {_serverHost}:{_port}");
         }
 
         public void Start()
@@ -95,18 +106,20 @@ namespace revit_mcp_plugin.Core
             try
             {
                 _isRunning = true;
-                _listener = new TcpListener(IPAddress.Any, _port);
-                _listener.Start();
+                _shouldReconnect = true;
 
-                _listenerThread = new Thread(ListenForClients)
+                _connectionThread = new Thread(ConnectToServer)
                 {
                     IsBackground = true
                 };
-                _listenerThread.Start();              
+                _connectionThread.Start();
+
+                _logger.Info($"Starting connection to MCP Server at {_serverHost}:{_port}");
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 _isRunning = false;
+                _logger.Error($"Failed to start service: {ex.Message}");
             }
         }
 
@@ -117,58 +130,96 @@ namespace revit_mcp_plugin.Core
             try
             {
                 _isRunning = false;
+                _shouldReconnect = false;
 
-                _listener?.Stop();
-                _listener = null;
+                // Close connection
+                _client?.Close();
+                _client = null;
 
-                if(_listenerThread!=null && _listenerThread.IsAlive)
+                // Wait for threads to finish
+                if (_receiveThread != null && _receiveThread.IsAlive)
                 {
-                    _listenerThread.Join(1000);
+                    _receiveThread.Join(1000);
                 }
+
+                if (_connectionThread != null && _connectionThread.IsAlive)
+                {
+                    _connectionThread.Join(1000);
+                }
+
+                _logger.Info("Socket service stopped");
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                // log error
+                _logger.Error($"Error stopping service: {ex.Message}");
             }
         }
 
-        private void ListenForClients()
+        private void ConnectToServer()
         {
-            try
+            while (_isRunning && _shouldReconnect)
             {
-                while (_isRunning)
+                try
                 {
-                    TcpClient client = _listener.AcceptTcpClient();
+                    _logger.Info($"Attempting to connect to MCP Server at {_serverHost}:{_port}...");
+                    
+                    _client = new TcpClient();
+                    _client.Connect(_serverHost, _port);
 
-                    Thread clientThread = new Thread(HandleClientCommunication)
+                    _logger.Info($"Successfully connected to MCP Server at {_serverHost}:{_port}");
+
+                    // Start receiving thread
+                    _receiveThread = new Thread(ReceiveMessages)
                     {
                         IsBackground = true
                     };
-                    clientThread.Start(client);
+                    _receiveThread.Start();
+
+                    // Wait for receive thread to finish (connection lost)
+                    _receiveThread.Join();
                 }
-            }
-            catch (SocketException)
-            {
-                
-            }
-            catch(Exception)
-            {
-                // log
+                catch (SocketException ex)
+                {
+                    _logger.Error($"Connection failed: {ex.Message}");
+                }
+                catch (Exception ex)
+                {
+                    _logger.Error($"Unexpected error: {ex.Message}");
+                }
+
+                // Clean up
+                if (_client != null)
+                {
+                    _client.Close();
+                    _client = null;
+                }
+
+                // Reconnect if needed
+                if (_isRunning && _shouldReconnect && _autoReconnect)
+                {
+                    _logger.Info($"Reconnecting in {_reconnectInterval / 1000} seconds...");
+                    Thread.Sleep(_reconnectInterval);
+                }
+                else
+                {
+                    break;
+                }
             }
         }
 
-        private void HandleClientCommunication(object clientObj)
+        private void ReceiveMessages()
         {
-            TcpClient tcpClient = (TcpClient)clientObj;
-            NetworkStream stream = tcpClient.GetStream();
+            if (_client == null || !_client.Connected)
+                return;
 
+            NetworkStream stream = null;
             try
             {
+                stream = _client.GetStream();
                 byte[] buffer = new byte[8192];
 
-                while (_isRunning && tcpClient.Connected)
+                while (_isRunning && _client.Connected)
                 {
-                    // 读取客户端消息
                     int bytesRead = 0;
 
                     try
@@ -177,33 +228,44 @@ namespace revit_mcp_plugin.Core
                     }
                     catch (IOException)
                     {
-                        // 客户端断开连接
+                        // Connection lost
+                        _logger.Warning("Connection to MCP Server lost");
                         break;
                     }
 
                     if (bytesRead == 0)
                     {
-                        // 客户端断开连接
+                        // Server closed connection
+                        _logger.Info("MCP Server closed the connection");
                         break;
                     }
 
                     string message = Encoding.UTF8.GetString(buffer, 0, bytesRead);
-                    System.Diagnostics.Trace.WriteLine($"收到消息: {message}");
+                    _logger.Info($"Received message: {message}");
 
                     string response = ProcessJsonRPCRequest(message);
 
-                    // 发送响应
-                    byte[] responseData = Encoding.UTF8.GetBytes(response);
-                    stream.Write(responseData, 0, responseData.Length);
+                    // Send response
+                    try
+                    {
+                        byte[] responseData = Encoding.UTF8.GetBytes(response);
+                        stream.Write(responseData, 0, responseData.Length);
+                        stream.Flush();
+                    }
+                    catch (IOException ex)
+                    {
+                        _logger.Error($"Failed to send response: {ex.Message}");
+                        break;
+                    }
                 }
             }
-            catch(Exception)
+            catch (Exception ex)
             {
-                // log
+                _logger.Error($"Error in receive loop: {ex.Message}");
             }
             finally
             {
-                tcpClient.Close();
+                stream?.Close();
             }
         }
 
