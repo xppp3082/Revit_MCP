@@ -27,6 +27,14 @@ namespace revit_mcp_plugin.Core
             mcp_settings_pushButtonData.LargeImage = new BitmapImage(new Uri("/revit-mcp-plugin;component/Core/Ressources/settings-32.png", UriKind.RelativeOrAbsolute));
             mcpPanel.AddItem(mcp_settings_pushButtonData);
 
+
+            PushButtonData bimgoClientButtonData = new PushButtonData("ID_BIMGO_CLIENT", "Bimgo\r\n AI Agent",
+                Assembly.GetExecutingAssembly().Location, "revit_mcp_plugin.Core.BimgoAgentChat");
+            bimgoClientButtonData.ToolTip = "Open Connection With Bimgo AI Agent";
+            bimgoClientButtonData.LongDescription = "Open Connection With Bimgo AI Agent";
+            bimgoClientButtonData.LargeImage = new BitmapImage(new Uri("/revit-mcp-plugin;component/Core/Ressources/Bimgo32Pix.png", UriKind.RelativeOrAbsolute));
+            mcpPanel.AddItem(bimgoClientButtonData);
+
             return Result.Succeeded;
         }
 
