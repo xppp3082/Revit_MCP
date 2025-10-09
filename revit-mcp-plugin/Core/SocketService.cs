@@ -22,10 +22,10 @@ namespace revit_mcp_plugin.Core
         private Thread _receiveThread;
         private bool _isRunning;
         private bool _shouldReconnect;
-        private string _serverHost = "localhost";
-        private int _port = 8080;
-        private bool _autoReconnect = true;
-        private int _reconnectInterval = 5000;
+        private string _serverHost = DefaultSettings.MCP_SERVER_HOST;
+        private int _port = DefaultSettings.PORT;
+        private bool _autoReconnect = DefaultSettings.AUTO_RECONNECT;
+        private int _reconnectInterval = DefaultSettings.RECONNECT_INTERVAL;
         private UIApplication _uiApp;
         private ICommandRegistry _commandRegistry;
         private ILogger _logger;

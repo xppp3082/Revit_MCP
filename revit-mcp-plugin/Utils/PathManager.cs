@@ -1,4 +1,5 @@
 ﻿using Newtonsoft.Json;
+using revit_mcp_plugin.Configuration;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -75,11 +76,11 @@ namespace revit_mcp_plugin.Utils
                     commands = new object[] { },
                     settings = new
                     {
-                        logLevel = "Info",
-                        mcpServerHost = "localhost",
-                        port = 8080,
-                        autoReconnect = true,
-                        reconnectInterval = 5000
+                        logLevel = DefaultSettings.LOG_LEVEL,
+                        mcpServerHost = DefaultSettings.MCP_SERVER_HOST,
+                        port = DefaultSettings.PORT,
+                        autoReconnect = DefaultSettings.AUTO_RECONNECT,
+                        reconnectInterval = DefaultSettings.RECONNECT_INTERVAL
                     }
                 };
                 string jsonContent = JsonConvert.SerializeObject(defaultRegistry, Formatting.Indented);
