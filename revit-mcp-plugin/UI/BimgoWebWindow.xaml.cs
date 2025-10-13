@@ -15,7 +15,7 @@ using System.Windows.Shapes;
 namespace revit_mcp_plugin.UI
 {
     /// <summary>
-    /// BimgoWebWindow.xaml 的互動邏輯
+    /// Interaction logic for BimgoWebWindow.xaml
     /// </summary>
     public partial class BimgoWebWindow : Window
     {

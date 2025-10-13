@@ -297,10 +297,10 @@ namespace revit_mcp_plugin.Core
 
             try
             {
-                // 解析JSON-RPC请求
+                // Parse JSON-RPC request
                 request = JsonConvert.DeserializeObject<JsonRPCRequest>(requestJson);
 
-                // 验证请求格式是否有效
+                // Validate request format
                 if (request == null || !request.IsValid())
                 {
                     return CreateErrorResponse(
@@ -310,14 +310,14 @@ namespace revit_mcp_plugin.Core
                     );
                 }
 
-                // 查找命令
+                // Find command
                 if (!_commandRegistry.TryGetCommand(request.Method, out var command))
                 {
                     return CreateErrorResponse(request.Id, JsonRPCErrorCodes.MethodNotFound,
                         $"Method '{request.Method}' not found");
                 }
 
-                // 执行命令
+                // Execute command
                 try
                 {                
                     object result = command.Execute(request.GetParamsObject(), request.Id);
@@ -331,7 +331,7 @@ namespace revit_mcp_plugin.Core
             }
             catch (JsonException)
             {
-                // JSON解析错误
+                // JSON parse error
                 return CreateErrorResponse(
                     null,
                     JsonRPCErrorCodes.ParseError,
@@ -340,7 +340,7 @@ namespace revit_mcp_plugin.Core
             }
             catch (Exception ex)
             {
-                // 处理请求时的其他错误
+                // Other errors during request processing
                 return CreateErrorResponse(
                     null,
                     JsonRPCErrorCodes.InternalError,

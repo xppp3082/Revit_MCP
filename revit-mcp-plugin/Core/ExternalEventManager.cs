@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 namespace revit_mcp_plugin.Core
 {
     /// <summary>
-    /// 管理外部事件的创建和生命周期
+    /// Manages creation and lifecycle of external events
     /// </summary>
     public class ExternalEventManager
     {
@@ -40,24 +40,24 @@ namespace revit_mcp_plugin.Core
         }
 
         /// <summary>
-        /// 获取或创建外部事件
+        /// Get or create external event
         /// </summary>
         public ExternalEvent GetOrCreateEvent(IWaitableExternalEventHandler handler, string key)
         {
             if (!_isInitialized)
-                throw new InvalidOperationException("ExternalEventManager 尚未初始化");
+                throw new InvalidOperationException("ExternalEventManager not initialized");
 
-            // 如果存在且处理器匹配，直接返回
+            // If exists and handler matches, return directly
             if (_events.TryGetValue(key, out var wrapper) &&
                 wrapper.Handler == handler)
             {
                 return wrapper.Event;
             }
 
-            // 需要在UI线程中创建事件
+            // Need to create event in UI thread
             ExternalEvent externalEvent = null;
 
-            // 使用活动文档的上下文执行创建事件的操作
+            // Execute event creation in active document context
             _uiApp.ActiveUIDocument.Document.Application.ExecuteCommand(
                 (uiApp) => {
                     externalEvent = ExternalEvent.Create(handler);
@@ -65,22 +65,22 @@ namespace revit_mcp_plugin.Core
             );
 
             if (externalEvent == null)
-                throw new InvalidOperationException("无法创建外部事件");
+                throw new InvalidOperationException("Failed to create external event");
 
-            // 存储事件
+            // Store event
             _events[key] = new ExternalEventWrapper
             {
                 Event = externalEvent,
                 Handler = handler
             };
 
-            _logger.Info($"为 {key} 创建了新的外部事件");
+            _logger.Info($"Created new external event for {key}");
 
             return externalEvent;
         }
 
         /// <summary>
-        /// 清除事件缓存
+        /// Clear event cache
         /// </summary>
         public void ClearEvents()
         {
@@ -102,11 +102,11 @@ namespace Autodesk.Revit.DB
         public delegate void CommandDelegate(UIApplication uiApp);
 
         /// <summary>
-        /// 在 Revit 上下文中执行命令
+        /// Execute command in Revit context
         /// </summary>
         public static void ExecuteCommand(this Autodesk.Revit.ApplicationServices.Application app, CommandDelegate command)
         {
-            // 这个方法在 Revit 上下文中调用，可以安全地创建 ExternalEvent
+            // This method is called in Revit context, can safely create ExternalEvent
             command?.Invoke(new UIApplication(app));
         }
     }
