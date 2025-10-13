@@ -16,7 +16,7 @@ namespace revit_mcp_plugin.Core
         public Result Execute(ExternalCommandData commandData, ref string message,ElementSet elements)
         {
             var window = new BimgoWebWindow();
-            window.ShowDialog(); // or using show() for multiThread
+            window.Show(); // or using show() for multiThread
             return Result.Succeeded;
         }
     }

@@ -77,8 +77,7 @@ namespace revit_mcp_plugin.Utils
                     settings = new
                     {
                         logLevel = DefaultSettings.LOG_LEVEL,
-                        mcpServerHost = DefaultSettings.MCP_SERVER_HOST,
-                        port = DefaultSettings.PORT,
+                        mcpServerUrl = DefaultSettings.MCP_SERVER_URL,
                         autoReconnect = DefaultSettings.AUTO_RECONNECT,
                         reconnectInterval = DefaultSettings.RECONNECT_INTERVAL
                     }

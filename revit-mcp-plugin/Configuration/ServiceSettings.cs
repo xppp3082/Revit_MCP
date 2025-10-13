@@ -19,16 +19,10 @@ namespace revit_mcp_plugin.Configuration
         public string LogLevel { get; set; } = DefaultSettings.LOG_LEVEL;
 
         /// <summary>
-        /// MCP Server host address (e.g., "localhost" or "remote-server.com")
+        /// MCP Server WebSocket URL (e.g., "ws://localhost:8080" or "wss://your-server.com/ws")
         /// </summary>
-        [JsonProperty("mcpServerHost")]
-        public string MCPServerHost { get; set; } = DefaultSettings.MCP_SERVER_HOST;
-
-        /// <summary>
-        /// MCP Server port
-        /// </summary>
-        [JsonProperty("port")]
-        public int Port { get; set; } = DefaultSettings.PORT;
+        [JsonProperty("mcpServerUrl")]
+        public string MCPServerUrl { get; set; } = DefaultSettings.MCP_SERVER_URL;
 
         /// <summary>
         /// Auto reconnect on connection lost

@@ -1,9 +1,9 @@
 ﻿using System;
 using System.IO;
-using System.Net;
-using System.Net.Sockets;
+using System.Net.WebSockets;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using Autodesk.Revit.UI;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -11,21 +11,21 @@ using RevitMCPSDK.API.Models.JsonRPC;
 using RevitMCPSDK.API.Interfaces;
 using revit_mcp_plugin.Configuration;
 using revit_mcp_plugin.Utils;
+using System.Windows;
 
 namespace revit_mcp_plugin.Core
 {
     public class SocketService
     {
         private static SocketService _instance;
-        private TcpClient _client;
+        private ClientWebSocket _webSocket;
         private Thread _connectionThread;
-        private Thread _receiveThread;
         private bool _isRunning;
         private bool _shouldReconnect;
-        private string _serverHost = DefaultSettings.MCP_SERVER_HOST;
-        private int _port = DefaultSettings.PORT;
+        private string _serverUrl = DefaultSettings.MCP_SERVER_URL;
         private bool _autoReconnect = DefaultSettings.AUTO_RECONNECT;
         private int _reconnectInterval = DefaultSettings.RECONNECT_INTERVAL;
+        private CancellationTokenSource _cancellationTokenSource;
         private UIApplication _uiApp;
         private ICommandRegistry _commandRegistry;
         private ILogger _logger;
@@ -48,18 +48,12 @@ namespace revit_mcp_plugin.Core
         }
 
         public bool IsRunning => _isRunning;
-        public bool IsConnected => _client != null && _client.Connected;
+        public bool IsConnected => _webSocket != null && _webSocket.State == WebSocketState.Open;
 
-        public int Port
+        public string ServerUrl
         {
-            get => _port;
-            set => _port = value;
-        }
-
-        public string ServerHost
-        {
-            get => _serverHost;
-            set => _serverHost = value;
+            get => _serverUrl;
+            set => _serverUrl = value;
         }
 
         // Initialize service
@@ -85,8 +79,7 @@ namespace revit_mcp_plugin.Core
             // Read MCP Server settings from configuration
             if (configManager.Config?.Settings != null)
             {
-                _serverHost = configManager.Config.Settings.MCPServerHost;
-                _port = configManager.Config.Settings.Port;
+                _serverUrl = configManager.Config.Settings.MCPServerUrl;
                 _autoReconnect = configManager.Config.Settings.AutoReconnect;
                 _reconnectInterval = configManager.Config.Settings.ReconnectInterval;
             }
@@ -96,25 +89,24 @@ namespace revit_mcp_plugin.Core
                 _commandRegistry, _logger, configManager, _uiApp);
             commandManager.LoadCommands();
 
-            _logger.Info($"Socket service initialized. Target MCP Server: {_serverHost}:{_port}");
+            _logger.Info($"Socket service initialized. Target MCP Server: {_serverUrl}");
         }
 
         public void Start()
         {
-            if (_isRunning) return;
-
             try
             {
                 _isRunning = true;
                 _shouldReconnect = true;
+                _cancellationTokenSource = new CancellationTokenSource();
 
-                _connectionThread = new Thread(ConnectToServer)
+                _connectionThread = new Thread(ConnectToServerWrapper)
                 {
                     IsBackground = true
                 };
                 _connectionThread.Start();
 
-                _logger.Info($"Starting connection to MCP Server at {_serverHost}:{_port}");
+                _logger.Info($"Starting WebSocket connection to MCP Server at {_serverUrl}");
             }
             catch (Exception ex)
             {
@@ -132,22 +124,35 @@ namespace revit_mcp_plugin.Core
                 _isRunning = false;
                 _shouldReconnect = false;
 
-                // Close connection
-                _client?.Close();
-                _client = null;
+                // Cancel ongoing operations
+                _cancellationTokenSource?.Cancel();
 
-                // Wait for threads to finish
-                if (_receiveThread != null && _receiveThread.IsAlive)
+                // Close WebSocket connection
+                if (_webSocket != null && _webSocket.State == WebSocketState.Open)
                 {
-                    _receiveThread.Join(1000);
+                    try
+                    {
+                        _webSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Service stopped", CancellationToken.None).Wait(2000);
+                    }
+                    catch
+                    {
+                        // Ignore close errors
+                    }
                 }
 
+                _webSocket?.Dispose();
+                _webSocket = null;
+
+                // Wait for threads to finish
                 if (_connectionThread != null && _connectionThread.IsAlive)
                 {
                     _connectionThread.Join(1000);
                 }
 
-                _logger.Info("Socket service stopped");
+                _cancellationTokenSource?.Dispose();
+                _cancellationTokenSource = null;
+
+                _logger.Info("WebSocket service stopped");
             }
             catch (Exception ex)
             {
@@ -155,43 +160,62 @@ namespace revit_mcp_plugin.Core
             }
         }
 
-        private void ConnectToServer()
+        // Thread wrapper for async ConnectToServer method
+        private void ConnectToServerWrapper()
+        {
+            try
+            {
+                ConnectToServerAsync().Wait();
+            }
+            catch (Exception ex)
+            {
+                _logger.Error($"Connection wrapper error: {ex.Message}");
+            }
+        }
+
+        private async Task ConnectToServerAsync()
         {
             while (_isRunning && _shouldReconnect)
             {
                 try
                 {
-                    _logger.Info($"Attempting to connect to MCP Server at {_serverHost}:{_port}...");
+                    _logger.Info($"Attempting to connect to MCP Server at {_serverUrl}...");
+
+                    // Create new WebSocket instance
+                    _webSocket = new ClientWebSocket();
                     
-                    _client = new TcpClient();
-                    _client.Connect(_serverHost, _port);
+                    // Connect to WebSocket server
+                    await _webSocket.ConnectAsync(new Uri(_serverUrl), _cancellationTokenSource.Token);
 
-                    _logger.Info($"Successfully connected to MCP Server at {_serverHost}:{_port}");
+                    _logger.Info($"Successfully connected to MCP Server at {_serverUrl}");
 
-                    // Start receiving thread
-                    _receiveThread = new Thread(ReceiveMessages)
-                    {
-                        IsBackground = true
-                    };
-                    _receiveThread.Start();
-
-                    // Wait for receive thread to finish (connection lost)
-                    _receiveThread.Join();
+                    // Start receiving messages
+                    await ReceiveMessagesAsync();
                 }
-                catch (SocketException ex)
+                catch (WebSocketException ex)
                 {
-                    _logger.Error($"Connection failed: {ex.Message}");
+                    _logger.Error($"WebSocket connection failed: {ex.Message}");
                 }
                 catch (Exception ex)
                 {
                     _logger.Error($"Unexpected error: {ex.Message}");
                 }
-
-                // Clean up
-                if (_client != null)
+                finally
                 {
-                    _client.Close();
-                    _client = null;
+                    // Clean up
+                    if (_webSocket != null)
+                    {
+                        if (_webSocket.State == WebSocketState.Open)
+                        {
+                            try
+                            {
+                                await _webSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Closing", CancellationToken.None);
+                            }
+                            catch { }
+                        }
+                        _webSocket.Dispose();
+                        _webSocket = null;
+                    }
                 }
 
                 // Reconnect if needed
@@ -207,65 +231,63 @@ namespace revit_mcp_plugin.Core
             }
         }
 
-        private void ReceiveMessages()
+        private async Task ReceiveMessagesAsync()
         {
-            if (_client == null || !_client.Connected)
-                return;
+            byte[] buffer = new byte[8192];
 
-            NetworkStream stream = null;
             try
             {
-                stream = _client.GetStream();
-                byte[] buffer = new byte[8192];
-
-                while (_isRunning && _client.Connected)
+                while (_isRunning && _webSocket.State == WebSocketState.Open)
                 {
-                    int bytesRead = 0;
+                    var segment = new ArraySegment<byte>(buffer);
+                    WebSocketReceiveResult result;
 
                     try
                     {
-                        bytesRead = stream.Read(buffer, 0, buffer.Length);
+                        result = await _webSocket.ReceiveAsync(segment, _cancellationTokenSource.Token);
                     }
-                    catch (IOException)
+                    catch (OperationCanceledException)
                     {
-                        // Connection lost
-                        _logger.Warning("Connection to MCP Server lost");
+                        _logger.Info("Receive operation cancelled");
+                        break;
+                    }
+                    catch (WebSocketException ex)
+                    {
+                        _logger.Warning($"WebSocket error: {ex.Message}");
                         break;
                     }
 
-                    if (bytesRead == 0)
+                    if (result.MessageType == WebSocketMessageType.Close)
                     {
-                        // Server closed connection
                         _logger.Info("MCP Server closed the connection");
                         break;
                     }
 
-                    string message = Encoding.UTF8.GetString(buffer, 0, bytesRead);
-                    _logger.Info($"Received message: {message}");
-
-                    string response = ProcessJsonRPCRequest(message);
-
-                    // Send response
-                    try
+                    if (result.MessageType == WebSocketMessageType.Text)
                     {
-                        byte[] responseData = Encoding.UTF8.GetBytes(response);
-                        stream.Write(responseData, 0, responseData.Length);
-                        stream.Flush();
-                    }
-                    catch (IOException ex)
-                    {
-                        _logger.Error($"Failed to send response: {ex.Message}");
-                        break;
+                        string message = Encoding.UTF8.GetString(buffer, 0, result.Count);
+                        _logger.Info($"Received message: {message}");
+
+                        string response = ProcessJsonRPCRequest(message);
+
+                        // Send response
+                        try
+                        {
+                            byte[] responseData = Encoding.UTF8.GetBytes(response);
+                            var responseSegment = new ArraySegment<byte>(responseData);
+                            await _webSocket.SendAsync(responseSegment, WebSocketMessageType.Text, true, _cancellationTokenSource.Token);
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.Error($"Failed to send response: {ex.Message}");
+                            break;
+                        }
                     }
                 }
             }
             catch (Exception ex)
             {
                 _logger.Error($"Error in receive loop: {ex.Message}");
-            }
-            finally
-            {
-                stream?.Close();
             }
         }
 

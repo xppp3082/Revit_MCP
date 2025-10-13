@@ -12,14 +12,10 @@ namespace revit_mcp_plugin.Configuration
     public static class DefaultSettings
     {
         /// <summary>
-        /// Default MCP Server host address
+        /// Default MCP Server WebSocket URL (supports ws:// or wss://)
         /// </summary>
-        public const string MCP_SERVER_HOST = "localhost";
-
-        /// <summary>
-        /// Default MCP Server port
-        /// </summary>
-        public const int PORT = 8080;
+        public const string MCP_SERVER_URL = "wss://revit-mcp.bimgo.ai/ws";
+        // public const string MCP_SERVER_URL = "ws://localhost:8081/ws";
 
         /// <summary>
         /// Default log level

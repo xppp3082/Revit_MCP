@@ -28,8 +28,7 @@ namespace revit_mcp_plugin.Core
                     service.Start();
                     
                     string dialogMessage = $"Connecting to MCP Server...\n\n" +
-                                          $"Host: {service.ServerHost}\n" +
-                                          $"Port: {service.Port}\n\n" +
+                                          $"URL: {service.ServerUrl}\n\n" +
                                           $"Connection status: {(service.IsConnected ? "Connected" : "Connecting...")}";
                     
                     TaskDialog.Show("Revit MCP", dialogMessage);
