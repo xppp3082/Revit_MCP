@@ -1,22 +1,22 @@
 # revit-mcp-plugin
 
-[English](README.md) | 简体中文
+[English](README.md) | 繁體中文
 
-## 简介
+## 簡介
 
-revit-mcp-plugin 是一个revit插件，基于 MCP 协议制作，从而使AI可以对 Revit 进行交互。
+revit-mcp-plugin 是一個 Revit 插件，基於 MCP 協議製作，從而使 AI 可以對 Revit 進行互動。
 
-本项目是revit-mcp项目中的一部分（接收信息，装载功能集，操作revit），还需要配合[revit-mcp](https://github.com/revit-mcp/revit-mcp)（向AI提供tools）以及[revit-mcp-commandset](https://github.com/revit-mcp/revit-mcp-commandset)（具体的功能实现）使用。
+本專案是 revit-mcp 專案中的一部分（接收訊息，裝載功能集，操作 Revit），還需要配合 [revit-mcp](https://github.com/revit-mcp/revit-mcp)（向 AI 提供 tools）以及 [revit-mcp-commandset](https://github.com/revit-mcp/revit-mcp-commandset)（具體的功能實作）使用。
 
-## 环境要求
+## 環境需求
 
-- revit 2019~2024
+- Revit 2019~2024
 
 ## 使用方法
 
-### 注册插件
+### 註冊插件
 
-注册插件，重启Revit
+註冊插件，重啟 Revit
 
 ```
 <?xml version="1.0" encoding="utf-8"?>
@@ -32,100 +32,105 @@ revit-mcp-plugin 是一个revit插件，基于 MCP 协议制作，从而使AI可
 </RevitAddIns>
 ```
 
-`%your_path%`需要替换为实际编译后的路径
+`%your_path%` 需要替換為實際編譯後的路徑
 
 ### 配置命令
 
-附加模块->Revit MCP Plugin->Settings
+附加模組 -> Revit MCP Plugin -> Settings
 
-这个界面用于配置需要装载到revit中的命令，点击OpenCommandSetFolder打开存放命令集的文件夹，一个典型的命令集文件夹结构是这样的
+這個介面用於配置需要裝載到 Revit 中的命令，點擊 OpenCommandSetFolder 開啟存放命令集的資料夾，一個典型的命令集資料夾結構是這樣的
 
 ```
-命令集名称/
-├── 2019/                                # 兼容不同版本的执行文件
+命令集名稱/
+├── 2019/                                # 相容不同版本的執行檔
 ├── 2020/
 ├── 2021/
 ├── 2022/
 ├── 2023/
 ├── 2024/
-└── command.json                                # 配置文件
+└── command.json                                # 配置檔案
 ```
 
-成功被识别的命令被勾选后，才会被加载和使用
+成功被識別的命令被勾選後，才會被載入和使用
 
-### 启用服务
+### 啟用服務
 
-附加模块->Revit MCP Plugin->Revit MCP Switch
+附加模組 -> Revit MCP Plugin -> Revit MCP Switch
 
-打开服务，让ai可以发现你的revit程序，现在ai可以操控你的revit了！
+開啟服務，讓 AI 可以發現你的 Revit 程式，現在 AI 可以操控你的 Revit 了！
 
-> 注意：如果启用服务后，修改了配置的命令，可能需要重启REVIT才能使配置生效，这与是否命令已注册相关
+> 注意：如果啟用服務後，修改了配置的命令，可能需要重啟 Revit 才能使配置生效，這與是否命令已註冊相關
 
-## 自定义命令
+## 自訂命令
 
-可以参考[revit-mcp-commandset](https://github.com/revit-mcp/revit-mcp-commandset)项目，开发自定义命令
+可以參考 [revit-mcp-commandset](https://github.com/revit-mcp/revit-mcp-commandset) 專案，開發自訂命令
 
-## 项目文件组织结构
+## 專案檔案組織結構
 
 ```
 revit-mcp-plugin/
-├── Configuration/                            # 配置管理相关类
+├── Configuration/                            # 配置管理相關類
 │   ├── CommandConfig.cs                      # 命令配置
 │   ├── ConfigurationManager.cs               # 配置管理器
-│   ├── DeveloperInfo.cs                      # 开发者信息
+│   ├── DeveloperInfo.cs                      # 開發者資訊
 │   ├── FrameworkConfig.cs                    # 框架配置
-│   └── ServiceSettings.cs                    # 服务设置
+│   └── ServiceSettings.cs                    # 服務設定
 │
-├── Core/                                     # 程序入口和核心功能
-│   ├── Application.cs                        # 应用程序入口点
-│   ├── CommandExecutor.cs                    # 命令执行器
+├── Core/                                     # 程式入口和核心功能
+│   ├── Application.cs                        # 應用程式入口點
+│   ├── CommandExecutor.cs                    # 命令執行器
 │   ├── CommandManager.cs                     # 命令管理器
 │   ├── ExternalEventManager.cs               # 外部事件管理器
-│   ├── MCPServiceConnection.cs               # MCP服务连接
-│   ├── RevitCommandRegistry.cs               # Revit命令注册
-│   ├── Settings.cs                           # 应用程序设置
-│   └── SocketService.cs                      # Socket服务实现
+│   ├── MCPServiceConnection.cs               # MCP 服務連接
+│   ├── RevitCommandRegistry.cs               # Revit 命令註冊
+│   ├── Settings.cs                           # 應用程式設定
+│   └── SocketService.cs                      # Socket 服務實作
 │
-├── Models/                                   # 数据模型
-│   └── ...                                   # 各种数据模型类
+├── Models/                                   # 資料模型
+│   └── ...                                   # 各種資料模型類
 │
-├── UI/                                       # WPF窗体界面
-│   └── ...                                   # 界面相关类
+├── UI/                                       # WPF 視窗介面
+│   └── ...                                   # 介面相關類
 │
-└── Utils/                                    # 工具类
-    ├── Logger.cs                             # 日志工具
-    └── PathManager.cs                        # 路径管理工具
+└── Utils/                                    # 工具類
+    ├── Logger.cs                             # 日誌工具
+    └── PathManager.cs                        # 路徑管理工具
 ```
 
-### Configuration 目录
-负责管理插件的各种配置信息：
+### Configuration 目錄
 
-- CommandConfig.cs: 定义命令相关配置
-- ConfigurationManager.cs: 管理配置的加载、保存和访问
-- DeveloperInfo.cs: 存储开发者相关信息
-- FrameworkConfig.cs: 框架级别的配置设置
-- ServiceSettings.cs: 服务相关设置
+負責管理插件的各種配置資訊：
 
-### Core 目录
-包含插件的核心功能和入口点：
+- CommandConfig.cs: 定義命令相關配置
+- ConfigurationManager.cs: 管理配置的載入、儲存和存取
+- DeveloperInfo.cs: 儲存開發者相關資訊
+- FrameworkConfig.cs: 框架級別的配置設定
+- ServiceSettings.cs: 服務相關設定
 
-- Application.cs: 应用程序入口点，负责初始化插件
-- CommandExecutor.cs: 负责执行Revit命令的核心组件
-- CommandManager.cs: 管理和调度插件中的各种命令
-- ExternalEventManager.cs: 管理Revit外部事件
-- MCPServiceConnection.cs: MCP服务连接
-- RevitCommandRegistry.cs: 注册和管理可用的Revit命令
-- Settings.cs: 触发显示设置界面
-- SocketService.cs: 实现与外部客户端的Socket通信
+### Core 目錄
 
-### Models 目录
-包含数据模型类，用于在系统各部分之间传递数据。
+包含插件的核心功能和入口點：
 
-### UI 目录
-包含插件的用户界面相关组件，使用WPF框架实现。
+- Application.cs: 應用程式入口點，負責初始化插件
+- CommandExecutor.cs: 負責執行 Revit 命令的核心元件
+- CommandManager.cs: 管理和調度插件中的各種命令
+- ExternalEventManager.cs: 管理 Revit 外部事件
+- MCPServiceConnection.cs: MCP 服務連接
+- RevitCommandRegistry.cs: 註冊和管理可用的 Revit 命令
+- Settings.cs: 觸發顯示設定介面
+- SocketService.cs: 實作與外部客戶端的 Socket 通訊
 
-### Utils 目录
-提供各种辅助工具：
+### Models 目錄
 
-- Logger.cs: 日志记录工具，用于调试和错误追踪
-- PathManager.cs: 项目相关文件路径管理
+包含資料模型類，用於在系統各部分之間傳遞資料。
+
+### UI 目錄
+
+包含插件的使用者介面相關元件，使用 WPF 框架實作。
+
+### Utils 目錄
+
+提供各種輔助工具：
+
+- Logger.cs: 日誌記錄工具，用於除錯和錯誤追蹤
+- PathManager.cs: 專案相關檔案路徑管理
