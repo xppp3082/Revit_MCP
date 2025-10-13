@@ -1,4 +1,5 @@
 ﻿using Newtonsoft.Json;
+using revit_mcp_plugin.Configuration;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -63,14 +64,24 @@ namespace revit_mcp_plugin.Utils
             return registryFilePath;
         }
         /// <summary>
-        /// Creates a default command registry file with empty commands array
+        /// Creates a default command registry file with empty commands array and default settings
         /// </summary>
         /// <param name="filePath">Path where to create the file</param>
         private static void CreateDefaultCommandRegistryFile(string filePath)
         {
             try
             {
-                var defaultRegistry = new { commands = new object[] { } };
+                var defaultRegistry = new
+                {
+                    commands = new object[] { },
+                    settings = new
+                    {
+                        logLevel = DefaultSettings.LOG_LEVEL,
+                        mcpServerUrl = DefaultSettings.MCP_SERVER_URL,
+                        autoReconnect = DefaultSettings.AUTO_RECONNECT,
+                        reconnectInterval = DefaultSettings.RECONNECT_INTERVAL
+                    }
+                };
                 string jsonContent = JsonConvert.SerializeObject(defaultRegistry, Formatting.Indented);
 
                 File.WriteAllText(filePath, jsonContent);

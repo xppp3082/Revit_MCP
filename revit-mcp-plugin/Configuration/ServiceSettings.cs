@@ -8,21 +8,32 @@ using System.Threading.Tasks;
 namespace revit_mcp_plugin.Configuration
 {
     /// <summary>
-    /// 服务设置类
+    /// Service settings class
     /// </summary>
     public class ServiceSettings
     {
         /// <summary>
-        /// 日志级别
+        /// Log level
         /// </summary>
         [JsonProperty("logLevel")]
-        public string LogLevel { get; set; } = "Info";
+        public string LogLevel { get; set; } = DefaultSettings.LOG_LEVEL;
 
         /// <summary>
-        /// socket服务端口
+        /// MCP Server WebSocket URL (e.g., "ws://localhost:8080" or "wss://your-server.com/ws")
         /// </summary>
-        [JsonProperty("port")]
-        public int Port { get; set; } = 8080;
+        [JsonProperty("mcpServerUrl")]
+        public string MCPServerUrl { get; set; } = DefaultSettings.MCP_SERVER_URL;
 
+        /// <summary>
+        /// Auto reconnect on connection lost
+        /// </summary>
+        [JsonProperty("autoReconnect")]
+        public bool AutoReconnect { get; set; } = DefaultSettings.AUTO_RECONNECT;
+
+        /// <summary>
+        /// Reconnect interval in milliseconds
+        /// </summary>
+        [JsonProperty("reconnectInterval")]
+        public int ReconnectInterval { get; set; } = DefaultSettings.RECONNECT_INTERVAL;
     }
 }

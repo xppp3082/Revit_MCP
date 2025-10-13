@@ -12,19 +12,26 @@ namespace revit_mcp_plugin.Core
         {
             try
             {
-                // 获取socket服务
+                // Get socket service
                 SocketService service = SocketService.Instance;
 
                 if (service.IsRunning)
                 {
                     service.Stop();
-                    TaskDialog.Show("revitMCP", "Close Server");
+                    TaskDialog.Show("Revit MCP", 
+                        "Disconnected from MCP Server\n\n" +
+                        "The connection to MCP Server has been closed.");
                 }
                 else
                 {
                     service.Initialize(commandData.Application);
                     service.Start();
-                    TaskDialog.Show("revitMCP", "Open Server");
+                    
+                    string dialogMessage = $"Connecting to MCP Server...\n\n" +
+                                          $"URL: {service.ServerUrl}\n\n" +
+                                          $"Connection status: {(service.IsConnected ? "Connected" : "Connecting...")}";
+                    
+                    TaskDialog.Show("Revit MCP", dialogMessage);
                 }
 
                 return Result.Succeeded;
